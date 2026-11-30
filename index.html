@@ -15,12 +15,24 @@
   video, canvas { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
   #auge { opacity: 0; }
   #stoer { opacity: 0; image-rendering: pixelated; pointer-events: none; }
+  #einst { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: none; gap: 6px; padding: 10px;
+            background: rgba(0,0,0,.75); justify-content: center; flex-wrap: wrap; font: 16px -apple-system, Helvetica, sans-serif; color: #fff; cursor: auto; }
+  #einst button { font-size: 18px; padding: 10px 14px; border-radius: 8px; border: 0; background: #444; color: #fff; }
+  #einst button.ok { background: #2a7; }
+  #einst span { width: 100%; text-align: center; font-size: 13px; color: #ccc; }
+  #auge { transform-origin: 50% 50%; }
 </style>
 </head>
 <body>
 <video id="news" src="video/nachrichten.mp4" muted playsinline webkit-playsinline autoplay preload="auto"></video>
 <video id="auge" src="video/auge.mp4" muted playsinline webkit-playsinline preload="auto"></video>
 <canvas id="stoer" width="160" height="90"></canvas>
+<div id="einst">
+  <span>Auge einpassen: mit einem Finger verschieben, mit zwei Fingern zoomen – oder die Knöpfe benutzen</span>
+  <button data-a="links">◀</button><button data-a="rechts">▶</button><button data-a="hoch">▲</button><button data-a="runter">▼</button>
+  <button data-a="klein">−</button><button data-a="gross">+</button>
+  <button data-a="reset">Zurücksetzen</button><button data-a="fertig" class="ok">Fertig</button>
+</div>
 
 <script>
 // ---------------------------------------------------------------------------
@@ -83,6 +95,7 @@ function wachHalten() {
 }
 wachHalten();
 document.addEventListener('click', function () {
+  if (einstellen) return;
   if (news.style.opacity !== '0') news.play(); else auge.play();
   var el = document.documentElement, fs = el.requestFullscreen || el.webkitRequestFullscreen;
   if (fs && !document.fullscreenElement && !document.webkitFullscreenElement) { try { fs.call(el); } catch (e) {} }
@@ -91,6 +104,75 @@ document.addEventListener('click', function () {
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') { wachHalten(); (news.style.opacity === '0' ? auge : news).play(); }
 });
+
+// ---------------- Einstellmodus fürs Auge ----------------
+// Öffnen: Adresse mit ?einstellen=1 aufrufen ODER dreimal schnell auf den Bildschirm tippen.
+// Die Einstellung wird im Handy gespeichert und gilt danach immer.
+var E = { x: 0, y: 0, z: 1 };
+try { var gesp = JSON.parse(localStorage.getItem('augeEinstellung') || 'null'); if (gesp) E = gesp; } catch (e) {}
+function wendeAn() { auge.style.transform = 'translate(' + E.x + 'vw,' + E.y + 'vh) scale(' + E.z + ')'; }
+function speichere() { try { localStorage.setItem('augeEinstellung', JSON.stringify(E)); } catch (e) {} }
+wendeAn();
+var einstellen = false, panel = document.getElementById('einst');
+function einstellenAn() {
+  einstellen = true; panel.style.display = 'flex'; document.body.style.cursor = 'auto';
+  news.pause(); news.style.opacity = 0; st.style.opacity = 0;
+  auge.style.opacity = 1; auge.loop = true; auge.currentTime = 3; auge.play();
+}
+function einstellenAus() {
+  einstellen = false; panel.style.display = 'none'; speichere();
+  auge.loop = false; auge.pause(); auge.style.opacity = 0;
+  news.currentTime = 0; news.style.opacity = 1; news.play();
+}
+panel.addEventListener('click', function (ev) {
+  ev.stopPropagation();
+  var a = ev.target.getAttribute && ev.target.getAttribute('data-a'); if (!a) return;
+  if (a === 'links') E.x -= 1; if (a === 'rechts') E.x += 1;
+  if (a === 'hoch') E.y -= 1; if (a === 'runter') E.y += 1;
+  if (a === 'gross') E.z = Math.min(6, E.z * 1.05); if (a === 'klein') E.z = Math.max(0.3, E.z / 1.05);
+  if (a === 'reset') E = { x: 0, y: 0, z: 1 };
+  wendeAn(); speichere();
+  if (a === 'fertig') einstellenAus();
+});
+// Wischen und Zoomen mit den Fingern
+var t0 = null;
+function abst(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+document.addEventListener('touchstart', function (ev) {
+  if (!einstellen || panel.contains(ev.target)) return;
+  t0 = { x: E.x, y: E.y, z: E.z, px: ev.touches[0].clientX, py: ev.touches[0].clientY, d: ev.touches.length > 1 ? abst(ev.touches) : 0 };
+}, { passive: true });
+document.addEventListener('touchmove', function (ev) {
+  if (!einstellen || !t0 || panel.contains(ev.target)) return;
+  ev.preventDefault();
+  if (ev.touches.length > 1 && t0.d) { E.z = Math.max(0.3, Math.min(6, t0.z * abst(ev.touches) / t0.d)); }
+  else {
+    E.x = t0.x + (ev.touches[0].clientX - t0.px) / innerWidth * 100;
+    E.y = t0.y + (ev.touches[0].clientY - t0.py) / innerHeight * 100;
+  }
+  wendeAn();
+}, { passive: false });
+document.addEventListener('touchend', function () { if (einstellen) speichere(); t0 = null; });
+// Am Computer: Maus ziehen, Mausrad zoomt
+var maus = null;
+document.addEventListener('mousedown', function (ev) { if (einstellen && !panel.contains(ev.target)) maus = { x: E.x, y: E.y, px: ev.clientX, py: ev.clientY }; });
+document.addEventListener('mousemove', function (ev) {
+  if (!maus) return; E.x = maus.x + (ev.clientX - maus.px) / innerWidth * 100; E.y = maus.y + (ev.clientY - maus.py) / innerHeight * 100; wendeAn();
+});
+document.addEventListener('mouseup', function () { if (maus) { speichere(); maus = null; } });
+document.addEventListener('wheel', function (ev) { if (!einstellen) return; E.z = Math.max(0.3, Math.min(6, E.z * (ev.deltaY < 0 ? 1.04 : 1 / 1.04))); wendeAn(); speichere(); });
+// Dreifach-Tippen öffnet den Einstellmodus
+var tipps = [];
+document.addEventListener('click', function () {
+  if (einstellen) return;
+  var n = Date.now(); tipps = tipps.filter(function (t) { return n - t < 700; }); tipps.push(n);
+  if (tipps.length >= 3) { tipps = []; einstellenAn(); }
+});
+if (new URLSearchParams(location.search).get('einstellen') === '1') einstellenAn();
+// Während des Einstellens die normale Schleife nicht weiterschalten
+auge.removeEventListener('ended', zeigeNachrichten);
+auge.addEventListener('ended', function () { if (!einstellen) zeigeNachrichten(); });
+news.removeEventListener('ended', zeigeAuge);
+news.addEventListener('ended', function () { if (!einstellen) zeigeAuge(); });
 </script>
 </body>
 </html>
