@@ -3,6 +3,8 @@
 Webseite für den Fernseher im **Augenzimmer** (Plastik aus dem *Gedankenaufzug*, Kunstmappe 2026).
 Ein altes Handy steckt als Bildschirm im Zimmer und spielt das Augen-Video in Dauerschleife.
 
+Adresse: https://akingstone.github.io/augenzimmer/
+
 ## Ablauf auf dem Handy
 
 Einfache Schleife: `video/nachrichten.mp4` läuft einmal ganz, dann ein kurzes Störbild, dann `video/auge.mp4`
@@ -22,13 +24,6 @@ ffmpeg -i IMG_xxxx.mov -vf "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt
 python3 werkzeug/auge_stabilisieren.py tm.mp4 video/auge.mp4      # braucht werkzeug/path.py, OpenCV, SciPy
 ```
 Die .mov-Originale werden nicht ins Repo übernommen (`.gitignore`).
-
-## Veröffentlichen mit GitHub Pages
-
-1. Repository auf GitHub veröffentlichen (GitHub Desktop: **Publish repository**, Haken bei „Keep this code private“ **entfernen** – Pages ist im kostenlosen Konto nur für öffentliche Repositories verfügbar).
-2. Auf github.com im Repository: **Settings → Pages → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
-3. Nach ein bis zwei Minuten ist die Seite erreichbar unter
-   **https://akingstone.github.io/augenzimmer/**
 
 ## Auf dem Handy im Zimmer
 
